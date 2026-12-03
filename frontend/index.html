@@ -1,28 +1,31 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="en">
 <head>
     <title id="main-title">Url shortener</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <link rel="stylesheet" href="/static-assets/styles.css"/>
-    <script src="/static-assets/index.js"></script>
+    <script src="/static-assets/index.js" defer></script>
 </head>
 <body>
-<div class="container">
-    <form id="long-url-form">
-        <p class="input-title">
-        <h1 class="text-title">Insert your URL here</h1>
-        </p>
-        <p>
-            <input type="text" name="input-url" class="input-url" id="url" required>
-        </p>
-        <p>
-            <button class="button-request" id="submit">Make it short!</button>
-        </p>
+<main class="card">
+    <header class="card-header">
+        <h1 class="text-title">Shorten your link</h1>
+        <p class="subtitle">Paste a long URL and get a short one you can share.</p>
+    </header>
+
+    <form id="long-url-form" class="url-form">
+        <label for="url" class="visually-hidden">Long URL</label>
+        <div class="form-row">
+            <input type="url" name="input-url" class="input-url" id="url"
+                   placeholder="https://example.com/very/long/path" required>
+            <button class="button-request" id="submit" type="submit">Make it short</button>
+        </div>
     </form>
-    <div id="result-container" class="result-container">
+
+    <div id="result-container" class="result-container" role="status" aria-live="polite">
         <p id="short-url" class="short-url"></p>
     </div>
-</div>
+</main>
 </body>
 </html>

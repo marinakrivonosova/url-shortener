@@ -88,7 +88,7 @@ internal class UrlShortenerControllerTest {
             .resolveShortUrl("abc")
         mockMvc.get("/abc").andExpect {
             status {
-                isBadRequest()
+                isNotFound()
             }
             content {
                 contentType(MediaType.APPLICATION_JSON)

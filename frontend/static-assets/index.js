@@ -1,60 +1,81 @@
 document.addEventListener("DOMContentLoaded", () => {
     const form = document.getElementById("long-url-form");
+    const input = document.getElementById("url");
+    const submitButton = document.getElementById("submit");
+    const resultContainer = document.getElementById("result-container");
+    const shortUrlParagraph = document.getElementById("short-url");
+
+    // Every message is written with textContent, never innerHTML,
+    // because error messages can contain the user's own input.
+    function resetResult() {
+        resultContainer.querySelector(".copy-button")?.remove();
+        shortUrlParagraph.replaceChildren();
+        resultContainer.style.display = "none";
+    }
+
+    function showError(text) {
+        resetResult();
+        const span = document.createElement("span");
+        span.style.color = "darkred";
+        span.textContent = text;
+        shortUrlParagraph.append(span);
+        resultContainer.style.display = "block";
+    }
+
+    function showShortUrl(shortUrl) {
+        resetResult();
+
+        const link = document.createElement("a");
+        link.href = shortUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = shortUrl;
+        shortUrlParagraph.append("Shortened URL: ", link);
+
+        const copyButton = document.createElement("button");
+        copyButton.textContent = "Copy";
+        copyButton.classList.add("copy-button");
+        copyButton.addEventListener("click", () => {
+            navigator.clipboard.writeText(shortUrl).then(
+                () => {
+                    copyButton.textContent = "Copied!";
+                    setTimeout(() => { copyButton.textContent = "Copy"; }, 2000);
+                },
+                () => { copyButton.textContent = "Copy failed"; }
+            );
+        });
+        resultContainer.append(copyButton);
+        resultContainer.style.display = "block";
+    }
 
     form.addEventListener("submit", async (event) => {
-        event.preventDefault(); // Prevent default form submission
-        const inputData = document.getElementById("url").value;
-        const resultContainer = document.getElementById("result-container");
-        const shortUrlParagraph = document.getElementById("short-url");
+        event.preventDefault();
+        const url = input.value.trim();
 
-        // Clear previous content
-        shortUrlParagraph.innerHTML = "";
-        resultContainer.style.display = "none";
-
-        if (!inputData.trim()) {
-            shortUrlParagraph.innerHTML = `<span style="color: red;">Please enter a valid URL.</span>`;
-            resultContainer.style.display = "block";
+        if (!url) {
+            showError("Please enter a valid URL.");
             return;
         }
 
-        // Construct JSON payload
-        const payload = { url: inputData };
+        submitButton.disabled = true;
+        try {
+            // Relative path: nginx proxies /short-url to the application
+            const response = await fetch("/short-url", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url }),
+            });
+            const data = await response.json().catch(() => ({}));
 
-        const response = await fetch("http://localhost:8087/short-url", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload)
-        });
-
-        const resultData = await response.json();
-
-        if (!response.ok) {
-            shortUrlParagraph.innerHTML = `<span style="color: darkred;">Error ${resultData.message || response.statusText}</span>`;
-        } else {
-            shortUrlParagraph.innerHTML = `Shortened URL: <a href="${resultData.shortUrl}" target="_blank">${resultData.shortUrl}</a>`;
-
-            // Copy button functionality
-            let copyButton = document.querySelector(".copy-button");
-            if (!copyButton) {
-                copyButton = document.createElement("button");
-                copyButton.textContent = "Copy";
-                copyButton.classList.add("copy-button");
-                resultContainer.appendChild(copyButton);
+            if (!response.ok) {
+                showError(data.message || `Request failed (${response.status})`);
+            } else {
+                showShortUrl(data.shortUrl);
             }
-
-            copyButton.onclick = () => {
-                navigator.clipboard.writeText(resultData.shortUrl).then(() => {
-                    copyButton.textContent = "Copied!";
-                    setTimeout(() => {
-                        copyButton.textContent = "Copy";
-                    }, 2000);
-                });
-            };
+        } catch (error) {
+            showError("Could not reach the server. Please try again.");
+        } finally {
+            submitButton.disabled = false;
         }
-
-        // Show the result container
-        resultContainer.style.display = "block";
     });
 });
