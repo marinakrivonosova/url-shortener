@@ -2,41 +2,45 @@ services:
   url-shortener:
     build: .
     image: url_shortener
-    ports:
-      - '8080:8080'
+    restart: unless-stopped
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8087/}
+      MONGODB_HOST: mongodb
+      MONGODB_USERNAME: ${MONGO_ROOT_USERNAME:-mongo_admin}
+      MONGODB_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
     depends_on:
       - mongodb
 
   frontend:
-    image: nginx
+    image: nginx:stable-alpine
+    restart: unless-stopped
     volumes:
-      - ./frontend:/usr/share/nginx/html
-      - ./nginx/app:/etc/nginx/conf.d
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx/app:/etc/nginx/conf.d:ro
     ports:
       - "8087:80"
-    environment:
-      - NGINX_PORT=80
+    depends_on:
+      - url-shortener
 
   mongodb:
-    image: 'mongo'
-    ports:
-      - '27017:27017'
+    image: mongo:7.0
+    restart: unless-stopped
+    # No published port: MongoDB is reachable only from other containers on the compose network
     environment:
-      MONGO_INITDB_ROOT_USERNAME: mongo_admin
-      MONGO_INITDB_ROOT_PASSWORD: mongo_admin_pass
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-mongo_admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
     volumes:
       - 'mongo-volume:/data/db'
 
-
   mongo-express:
     image: 'mongo-express'
+    restart: unless-stopped
     ports:
-      - '8081:8081'
+      - '127.0.0.1:8081:8081'
     environment:
-      ME_CONFIG_MONGODB_URL: mongodb://mongo_admin:mongo_admin_pass@mongodb:27017/
-      # Credential to Mongo Express UI
-      ME_CONFIG_BASICAUTH_USERNAME: mongo_debug
-      ME_CONFIG_BASICAUTH_PASSWORD: qwerty
+      ME_CONFIG_MONGODB_URL: mongodb://${MONGO_ROOT_USERNAME:-mongo_admin}:${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}@mongodb:27017/
+      ME_CONFIG_BASICAUTH_USERNAME: ${MONGO_EXPRESS_USERNAME:?Set MONGO_EXPRESS_USERNAME in .env}
+      ME_CONFIG_BASICAUTH_PASSWORD: ${MONGO_EXPRESS_PASSWORD:?Set MONGO_EXPRESS_PASSWORD in .env}
     depends_on:
       - mongodb
     profiles:
@@ -44,12 +48,12 @@ services:
 
   prometheus:
     image: prom/prometheus
-    volumes:
-      - './prometheus-grafana/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml'
-      - 'prometheus-volume:/prometheus'
     restart: always
+    volumes:
+      - './prometheus-grafana/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro'
+      - 'prometheus-volume:/prometheus'
     ports:
-      - '9090:9090'
+      - '127.0.0.1:9090:9090'
 
   grafana:
     image: grafana/grafana-oss
@@ -58,14 +62,14 @@ services:
       - prometheus
     restart: always
     ports:
-      - '3000:3000'
+      - '127.0.0.1:3000:3000'
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=grafana
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
     volumes:
-        - './prometheus-grafana/grafana/provisioning/datasource:/etc/grafana/provisioning/datasources'
-        - './prometheus-grafana/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards'
-        - 'grafana-volume:/var/lib/grafana'
+      - './prometheus-grafana/grafana/provisioning/datasource:/etc/grafana/provisioning/datasources:ro'
+      - './prometheus-grafana/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro'
+      - 'grafana-volume:/var/lib/grafana'
 
 volumes:
   mongo-volume:

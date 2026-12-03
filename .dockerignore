@@ -1,0 +1,12 @@
+.git
+.gitignore
+.gradle
+.idea
+.remember
+build
+*.iml
+.env
+frontend
+nginx
+prometheus-grafana
+README.md
