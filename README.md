@@ -103,6 +103,36 @@ Response `302 Found` with `Location: https://example.com/some/long/path`. An unk
 
 Invalid input (blank, not http/https, or too long) returns `400` with a JSON body `{"message": "..."}`.
 
+## Load test
+
+`scripts/load-test.sh` sends many `POST /short-url` requests in parallel to check the service under load and prints a count of each HTTP status code.
+
+```shell
+scripts/load-test.sh [url] [total] [concurrency]
+```
+
+| Argument | Default |
+|----------|---------|
+| `url` | `http://localhost:8087/short-url` |
+| `total` | `10000` |
+| `concurrency` | `50` |
+
+Example output (the counts and time depend on your machine):
+
+```text
+   9998 201
+      2 000
+Sent 10000 requests with concurrency 50 in 42.17 s
+```
+
+Requirements: `bash`, `curl`, `xargs`, `seq`, and `awk` (all standard on Linux and WSL).
+
+**Warning:** every successful request creates a new record in MongoDB. The default run adds 10,000 short URLs. Run it against a local stack only, or reset the data with `docker compose down -v` afterwards.
+
+## Logs
+
+Container logs are collected by Promtail and stored in Loki. Grafana has a Loki datasource, so logs can be viewed in Grafana's Explore view (or Logs Drilldown) with the labels `container` and `service`.
+
 ## Tests
 
 Integration tests use Testcontainers, so Docker must be running:
@@ -128,7 +158,8 @@ src/main/kotlin/...   Spring Boot application (controller, service, sequence, er
 src/test/kotlin/...   Unit and integration tests
 frontend/             Static page served by nginx
 nginx/app/            nginx config: serves the page and static assets, proxies all other paths to the app, blocks /actuator
-prometheus-grafana/   Prometheus scrape config and Grafana provisioning
+prometheus-grafana/   Prometheus scrape config, Grafana provisioning, Loki and Promtail configs
+scripts/              Load test script (see "Load test")
 docker-compose.yaml   Full stack definition (profile `debug` adds Mongo Express)
 Dockerfile            Multi-stage build; runs as a non-root user
 ```
